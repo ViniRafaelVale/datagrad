@@ -1,23 +1,73 @@
+@php
+  $padroesDr = $disc->padroesCursosReplicado();
+@endphp
+
 @forelse ($disc->cursos as $curso)
   <div class="card">
     <div class="card-header text-center" style="background-color: azure">
-          Curso: <b>{{ $curso['codcur'] }} - {{ $curso->dr['nomcur'] ?? $curso->nomcur ?? '' }}</b>
+      Curso: <b>{{ $curso['codcur'] }} - {{ $curso->dr['nomcur'] ?? $curso->nomcur ?? '' }}</b>
     </div>
 
     @php
-      $dadosCurso = $disc->cursos_dados[$curso->codcur] ?? null;
+      $codcur = (string) $curso->codcur;
+      $dadosCurso = $disc->cursos_dados[$codcur] ?? null;
+      $dadosDr = $padroesDr[$codcur] ?? null;
+
+      $tipoAtual = \App\Models\Disciplina::$tiposCurso[$dadosCurso['tipo'] ?? ''] ?? '-';
+      $periodoAtual = !empty($dadosCurso['periodo']) ? $dadosCurso['periodo'] . 'º período' : '-';
+      $cicloAtual = \App\Models\Disciplina::$ciclosCurso[$dadosCurso['ciclo'] ?? ''] ?? '-';
+
+      $listaPrereqAtual = $dadosCurso['prerequisitos'] ?? [];
+      sort($listaPrereqAtual);
+      $prereqAtual = !empty($listaPrereqAtual) ? implode(', ', $listaPrereqAtual) : 'Sem pré-requisito';
+
+      $tipoOrig = \App\Models\Disciplina::$tiposCurso[$dadosDr['tipo'] ?? ''] ?? '-';
+      $periodoOrig = !empty($dadosDr['periodo']) ? $dadosDr['periodo'] . 'º período' : '-';
+      $cicloOrig = \App\Models\Disciplina::$ciclosCurso[$dadosDr['ciclo'] ?? ''] ?? '-';
+
+      $listaPrereqOrig = $dadosDr['prerequisitos'] ?? [];
+      sort($listaPrereqOrig);
+      $prereqOrig = !empty($listaPrereqOrig) ? implode(', ', $listaPrereqOrig) : 'Sem pré-requisito';
+
+      $temDiff = !empty($disc->dr) && !empty($dadosDr);
     @endphp
+
     @if ($dadosCurso)
       <div class="text-center border rounded p-2 mt-2" style="background-color: #f8f9fa;">
-        Tipo: <b>{{ \App\Models\Disciplina::$tiposCurso[$dadosCurso['tipo'] ?? ''] ?? '-' }}</b>
+        {{-- TIPO --}}
+        Tipo:
+        @if ($temDiff && $tipoOrig !== $tipoAtual)
+          <span class="del">{{ $tipoOrig }}</span> <b class="ins">{{ $tipoAtual }}</b>
+        @else
+          <b>{{ $tipoAtual }}</b>
+        @endif
+
+        {{-- PERÍODO --}}
         | Período:
-        <b>{{ !empty($dadosCurso['periodo']) ? $dadosCurso['periodo'] . 'º período' : '-' }}</b>
-        | Ciclo: <b>{{ \App\Models\Disciplina::$ciclosCurso[$dadosCurso['ciclo'] ?? ''] ?? '-' }}</b>
+        @if ($temDiff && $periodoOrig !== $periodoAtual)
+          <span class="del">{{ $periodoOrig }}</span> <b class="ins">{{ $periodoAtual }}</b>
+        @else
+          <b>{{ $periodoAtual }}</b>
+        @endif
+
+        {{-- CICLO --}}
+        | Ciclo:
+        @if ($temDiff && $cicloOrig !== $cicloAtual)
+          <span class="del">{{ $cicloOrig }}</span> <b class="ins">{{ $cicloAtual }}</b>
+        @else
+          <b>{{ $cicloAtual }}</b>
+        @endif
+
+        {{-- PRÉ-REQUISITOS --}}
         | Pré-requisito(s):
-        <b>{{ !empty($dadosCurso['prerequisitos']) ? implode(', ', $dadosCurso['prerequisitos']) : 'Sem pré-requisito' }}</b>
+        @if ($temDiff && $prereqOrig !== $prereqAtual)
+          <span class="del">{{ $prereqOrig }}</span> <b class="ins">{{ $prereqAtual }}</b>
+        @else
+          <b>{{ $prereqAtual }}</b>
+        @endif
       </div>
     @endif
-    
+
     <div class="card-body p-1">
       @php
         $habilidades = $disc->habilidades($curso->codcur);

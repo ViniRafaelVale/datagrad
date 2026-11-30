@@ -57,6 +57,8 @@
     $valTipo = old("cursos_dados.$codcur.tipo", $dados[$codcur]['tipo'] ?? ($padroes[$codcur]['tipo'] ?? null));
     $valPeriodo = (int) old("cursos_dados.$codcur.periodo", $dados[$codcur]['periodo'] ?? ($padroes[$codcur]['periodo'] ?? 0));
     $valCiclo = old("cursos_dados.$codcur.ciclo", $dados[$codcur]['ciclo'] ?? ($padroes[$codcur]['ciclo'] ?? null));
+    $prereqPadrao = implode(', ', $dados[$codcur]['prerequisitos'] ?? ($padroes[$codcur]['prerequisitos'] ?? []));
+    $valPrereq = old("cursos_dados.$codcur.prerequisitos", $prereqPadrao);
   @endphp
 
   <div class="card d-none" id="bloco-curso-{{ $codcur }}">
@@ -98,7 +100,7 @@
         <div class="form-group col-md-4">
           <label>Pré-requisito(s)</label>
           <input type="text" class="form-control input-prereq" name="cursos_dados[{{ $codcur }}][prerequisitos]"
-            value="{{ implode(', ', $dados[$codcur]['prerequisitos'] ?? []) }}" placeholder="Ex.: SET0199, SMM0100"
+            value="{{ $valPrereq }}" placeholder="Ex.: SET0199, SMM0100"
             autocomplete="off">
           <small class="form-text text-muted">Separe os códigos por vírgula. Deixe em branco se não houver.</small>
           <div class="prereq-feedback mt-1"></div>

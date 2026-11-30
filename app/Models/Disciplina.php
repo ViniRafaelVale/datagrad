@@ -587,6 +587,7 @@ class Disciplina extends Model
                 'tipo' => $tipo,
                 'periodo' => $periodo > 0 ? $periodo : null,
                 'ciclo' => $ciclo,
+                'prerequisitos' => $c['prerequisitos'] ?? [],
             ];
         }
 
