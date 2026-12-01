@@ -772,10 +772,42 @@ class Graduacao extends GraduacaoReplicado
             // eliminando codcur repetidos
             if (end($res) && end($res)['codcur'] == $r['codcur']) {
             } else {
+                $r['prerequisitos'] = self::listarPrerequisitosDisciplina($coddis, $r['verdis'] ?? null);
                 $res[] = $r;
             }
         }
         return $res;
+    }
+
+    /**
+     * Lista os códigos das disciplinas que são pré-requisitos de uma disciplina
+     *
+     * Caso $verdis seja informado, filtra os pré-requisitos pela versão específica
+     * da disciplina na tabela REQUISITOGR.
+     *
+     * @param String $coddis
+     * @param mixed $verdis
+     * @return Array
+     */
+    public static function listarPrerequisitosDisciplina(string $coddis, $verdis = null): array
+    {
+        $params = ['coddis' => $coddis];
+        $filtroVersao = '';
+
+        if ($verdis) {
+            $filtroVersao = 'AND R.verdis = :verdis';
+            $params['verdis'] = $verdis;
+        }
+
+        $query = "SELECT DISTINCT R.coddisreq
+                FROM REQUISITOGR R
+                WHERE R.coddis = :coddis
+                    {$filtroVersao}
+                ORDER BY R.coddisreq";
+
+        $ret = DB::fetchAll($query, $params);
+
+        return array_column($ret, 'coddisreq');
     }
 
     /**
