@@ -1,14 +1,14 @@
 @extends('layouts.app')
 
 @section('content')
-  <div class="h4 my-3">Relatório artigo 76</div>
+  <div class="h4 my-3">Relatório Artigo 76 - Baixo rendimento</div>
 
   <p class="text-muted">
     Alunos em situação de desligamento: menos de 20% de créditos aprovados nos últimos 2 semestres
     com matrícula até o semestre de apuração.
   </p>
 
-  <form method="POST" action="{{ route('graduacao.relatorio.artigo-76.post') }}" class="form-inline mb-3">
+  <form method="POST" action="{{ route('graduacao.relatorio.baixo-rendimento.post') }}" class="form-inline mb-3">
     @csrf
     <label class="mr-2" for="ano">Semestre de apuração</label>
     <select name="ano" id="ano" class="form-control mr-2" required>

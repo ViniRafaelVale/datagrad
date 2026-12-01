@@ -87,5 +87,8 @@ Route::get('configuracoes/gotenberg/pdf-teste', [ConfiguracaoController::class, 
 Route::get('graduacao/relatorio/encerramento-matricula', [GraduacaoController::class, 'relatorioEncerramentosDeMatricula'])->name('graduacao.relatorio.encerramento-matricula');
 Route::post('graduacao/relatorio/encerramento-matricula', [GraduacaoController::class, 'relatorioEncerramentosDeMatricula'])->name('graduacao.relatorio.encerramento-matricula.post');
 
-Route::get('graduacao/relatorio/artigo-76', [GraduacaoController::class, 'relatorioArtigo76'])->name('graduacao.relatorio.artigo-76');
-Route::post('graduacao/relatorio/artigo-76', [GraduacaoController::class, 'relatorioArtigo76'])->name('graduacao.relatorio.artigo-76.post');
+Route::get('graduacao/relatorio/baixo-rendimento', [GraduacaoController::class, 'relatorioBaixoRendimento'])->name('graduacao.relatorio.baixo-rendimento');
+Route::post('graduacao/relatorio/baixo-rendimento', [GraduacaoController::class, 'relatorioBaixoRendimento'])->name('graduacao.relatorio.baixo-rendimento.post');
+
+Route::get('graduacao/relatorio/prazo-maximo', [GraduacaoController::class, 'relatorioPrazoMaximo'])->name('graduacao.relatorio.prazo-maximo');
+Route::post('graduacao/relatorio/prazo-maximo', [GraduacaoController::class, 'relatorioPrazoMaximo'])->name('graduacao.relatorio.prazo-maximo.post');
