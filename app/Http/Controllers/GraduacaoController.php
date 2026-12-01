@@ -1143,10 +1143,10 @@ class GraduacaoController extends Controller
         return view('grad.relatorio-encerramento-matricula', compact('cursos', 'anos', 'alunos', 'statusPgm'));
     }
 
-    public function relatorioArtigo76(Request $request)
+    public function relatorioBaixoRendimento(Request $request)
     {
         $this->authorize('datagrad');
-        UspTheme::activeUrl('graduacao/relatorio/artigo-76');
+        UspTheme::activeUrl('graduacao/relatorio/baixo-rendimento');
 
         $anos = range(now()->year, now()->year - 10);
         $anoPadrao = now()->year;
@@ -1161,9 +1161,34 @@ class GraduacaoController extends Controller
                 'semestre' => 'required|in:1,2',
             ]);
             $semAtual = $request->ano . $request->semestre;
-            $alunos = Graduacao::listarAlunosArtigo76($semAtual);
+            $alunos = Graduacao::listarAlunosBaixoRendimento($semAtual);
         }
 
-        return view('grad.relatorio-artigo-76', compact('anos', 'anoPadrao', 'semestrePadrao', 'alunos', 'semAtual'));
+        return view('grad.relatorio-baixo-rendimento', compact('anos', 'anoPadrao', 'semestrePadrao', 'alunos', 'semAtual'));
+    }
+
+    public function relatorioPrazoMaximo(Request $request)
+    {
+        $this->authorize('datagrad');
+        UspTheme::activeUrl('graduacao/relatorio/prazo-maximo');
+
+        $anos = range(now()->year, now()->year - 10);
+        $anoPadrao = now()->year;
+        $semestrePadrao = now()->month <= 6 ? 1 : 2;
+
+        $alunos = null;
+        $semAtual = null;
+
+        if ($request->isMethod('post')) {
+            $request->validate([
+                'ano' => 'required|integer|between:2000,' . now()->year,
+                'semestre' => 'required|in:1,2',
+            ]);
+
+            $semAtual = $request->ano . $request->semestre;
+            $alunos = Graduacao::listarAlunosPrazoMaximo($semAtual);
+        }
+
+        return view('grad.relatorio-prazo-maximo', compact('anos', 'anoPadrao', 'semestrePadrao', 'alunos', 'semAtual'));
     }
 }

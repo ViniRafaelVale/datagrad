@@ -57,8 +57,13 @@ $menu = [
                 'can'  => 'relatorios',
             ],
             [
-                'text' => 'Relatório artigo 76',
-                'url'  => 'graduacao/relatorio/artigo-76',
+                'text' => 'Relatório Artigo 76 - Baixo rendimento',
+                'url'  => 'graduacao/relatorio/baixo-rendimento',
+                'can'  => 'datagrad',
+            ],
+            [
+                'text' => 'Relatório Artigo 76 - Prazo máximo',
+                'url'  => 'graduacao/relatorio/prazo-maximo',
                 'can'  => 'datagrad',
             ],
         ],

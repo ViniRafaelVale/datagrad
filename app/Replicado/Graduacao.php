@@ -1386,7 +1386,7 @@ class Graduacao extends GraduacaoReplicado
      *
      * @param string $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
      */
-    public static function listarAlunosArtigo76(string $semAtual): array
+    public static function listarAlunosBaixoRendimento(string $semAtual): array
     {
         $query = <<<'SQL'
 
@@ -1568,6 +1568,192 @@ class Graduacao extends GraduacaoReplicado
         if (! preg_match('/^\d{4}[12]$/', $semAtual)) {
             throw new \InvalidArgumentException('Semestre de apuração inválido: use o formato AAAAS.');
         }
+
+        $query = str_replace('@SemAtual', "'" . $semAtual . "'", $query);
+
+        return DB::fetchAll($query);
+    }
+
+    /**
+     * Relatório de prazo máximo de duração do curso
+     *
+     * Alunos reativados que ultrapassaram a duração máxima da habilitação
+     * (descontados os semestres de trancamento) e cuja data máxima de conclusão
+     * expirou antes do semestre de apuração. Traz também o semestre da última
+     * reativação para calcular, no controller, há quantos semestres ela ocorreu.
+     *
+     * @param string $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
+     */
+    public static function listarAlunosPrazoMaximo(string $semAtual): array
+    {
+        if (! preg_match('/^\d{4}[12]$/', $semAtual)) {
+            throw new \InvalidArgumentException('Semestre de apuração inválido: use o formato AAAAS.');
+        }
+
+        $query = <<<'SQL'
+        WITH HistDeduplicado AS (
+            SELECT
+                H.codpes,
+                H.codpgm,
+                H.coddis,
+                LEFT(H.codtur, 5) AS sem,
+                H.stamtr,
+                MAX(LTRIM(RTRIM(ISNULL(H.rstfim, '')))) AS rstfim,
+                MAX(ISNULL(D.creaul, 0) + ISNULL(D.cretrb, 0)) AS creditos,
+                MAX(CASE 
+                    WHEN LEN(LTRIM(RTRIM(H.codtur))) >= 7 AND ISNUMERIC(SUBSTRING(LTRIM(RTRIM(H.codtur)), 6, 2)) = 1
+                    THEN CAST(SUBSTRING(LTRIM(RTRIM(H.codtur)), 6, 2) AS INT)
+                    ELSE 0 
+                END) AS num_turma,
+                MAX(CAST(YEAR(H.dtacrihst) AS VARCHAR(4)) + CASE WHEN MONTH(H.dtacrihst) <= 6 THEN '1' ELSE '2' END) AS sem_criacao
+            FROM HISTESCOLARGR H
+            LEFT JOIN DISCIPLINAGR D
+                ON H.coddis = D.coddis AND H.verdis = D.verdis
+            WHERE H.stamtr = 'M'
+              AND LEFT(H.codtur, 5) <= @SemAtual
+            GROUP BY
+                H.codpes,
+                H.codpgm,
+                H.coddis,
+                LEFT(H.codtur, 5),
+                H.stamtr
+        ),
+        ParametroSem AS (
+            SELECT 
+                @SemAtual AS sem_atual,
+                (CAST(LEFT(@SemAtual, 4) AS INT) * 2 + CAST(RIGHT(@SemAtual, 1) AS INT)) AS idx_sem_atual
+        )
+        SELECT
+            CAST(P.codpes AS VARCHAR(12)) + '/' + CAST(PG.codpgm AS VARCHAR(3)) AS numusp,
+            P.nompes AS nome,
+            EmailAluno.codema AS email_aluno,
+            PTutor.nompes AS prof_tutor,
+            EmailTutor.codema AS email_tutor,
+            C.nomcur AS curso,
+            CAST(YEAR(PG.dtaing) AS VARCHAR(4)) + '/' + CASE WHEN MONTH(PG.dtaing) <= 6 THEN '1' ELSE '2' END AS ano_ingresso,
+            SUM(CASE 
+                WHEN H.sem = '0' AND H.rstfim = 'D' 
+                     AND H.sem_criacao = (CAST(YEAR(PG.dtaing) AS VARCHAR(4)) + CASE WHEN MONTH(PG.dtaing) <= 6 THEN '1' ELSE '2' END)
+                THEN H.creditos
+                WHEN H.sem LIKE '[0-9][0-9][0-9][0-9][1-2]' 
+                     AND H.num_turma < 80
+                THEN H.creditos
+                ELSE 0 
+            END) AS creditos_matric,
+            SUM(CASE 
+                WHEN H.sem LIKE '[0-9][0-9][0-9][0-9][1-2]' 
+                     AND H.num_turma < 80 
+                     AND H.rstfim = 'A' 
+                THEN H.creditos ELSE 0 
+            END) AS creditos_aprov,
+            SUM(CASE 
+                WHEN H.sem = '0' AND H.rstfim = 'D' 
+                     AND H.sem_criacao = (CAST(YEAR(PG.dtaing) AS VARCHAR(4)) + CASE WHEN MONTH(PG.dtaing) <= 6 THEN '1' ELSE '2' END)
+                THEN H.creditos
+                WHEN H.sem LIKE '[0-9][0-9][0-9][0-9][1-2]' 
+                     AND H.num_turma < 80 
+                     AND H.rstfim = 'D' 
+                THEN H.creditos 
+                ELSE 0 
+            END) AS creditos_disp,
+            (
+                PS.idx_sem_atual 
+                - (YEAR(PG.dtaing) * 2 + CASE WHEN MONTH(PG.dtaing) <= 6 THEN 1 ELSE 2 END) 
+                + 1
+            ) AS semestres_curs,
+            ISNULL(Trancamentos.qtd_tranc, 0) AS semestres_tranc,
+            DurHabil.durmaxhab AS duracao_max_curso,
+            HabAbertas.lista_habilitacoes AS habilitacoes_abertas
+        FROM PESSOA P
+        CROSS JOIN ParametroSem PS
+        INNER JOIN PROGRAMAGR PG
+            ON P.codpes = PG.codpes
+        LEFT JOIN PESSOA PTutor
+            ON PG.codpestut = PTutor.codpes
+        OUTER APPLY (
+            SELECT TOP 1 LTRIM(RTRIM(EA.codema)) AS codema
+            FROM EMAILPESSOA EA
+            WHERE EA.codpes = P.codpes
+            ORDER BY CASE WHEN EA.stausp = 'S' THEN 0 WHEN EA.stamtr = 'S' THEN 1 ELSE 2 END, EA.numseqema DESC
+        ) EmailAluno
+        OUTER APPLY (
+            SELECT TOP 1 LTRIM(RTRIM(ET.codema)) AS codema
+            FROM EMAILPESSOA ET
+            WHERE ET.codpes = PG.codpestut
+            ORDER BY CASE WHEN ET.stausp = 'S' THEN 0 WHEN ET.stamtr = 'S' THEN 1 ELSE 2 END, ET.numseqema DESC
+        ) EmailTutor
+        OUTER APPLY (
+            SELECT TOP 1 HPG.codcur, HPG.codhab
+            FROM HABILPROGGR HPG
+            WHERE HPG.codpes = PG.codpes
+              AND HPG.codpgm = PG.codpgm
+            ORDER BY HPG.dtaini DESC
+        ) CurAtual
+        OUTER APPLY (
+            SELECT STUFF((
+                SELECT '; ' + CAST(HPG2.codcur AS VARCHAR(10)) + '/' + CAST(HPG2.codhab AS VARCHAR(10)) + '-' + CONVERT(VARCHAR(10), HPG2.dtaini, 103)
+                FROM HABILPROGGR HPG2
+                WHERE HPG2.codpes = PG.codpes
+                  AND HPG2.codpgm = PG.codpgm
+                  AND HPG2.dtafim IS NULL
+                ORDER BY HPG2.dtaini
+                FOR XML PATH('')
+            ), 1, 2, '') AS lista_habilitacoes
+        ) HabAbertas
+        OUTER APPLY (
+            SELECT TOP 1 HD.durmaxhab
+            FROM HABILDURACAO HD
+            WHERE HD.codcur = CurAtual.codcur
+              AND HD.codhab = CurAtual.codhab
+              AND PG.dtaing >= HD.dtainivaldur
+              AND (HD.dtafimvaldur IS NULL OR PG.dtaing <= HD.dtafimvaldur)
+            ORDER BY HD.dtainivaldur DESC
+        ) DurHabil
+        OUTER APPLY (
+            SELECT COUNT(DISTINCT CAST(HP.anoref AS VARCHAR(4)) + LEFT(LTRIM(RTRIM(HP.perref)), 1)) AS qtd_tranc
+            FROM HISTPROGGR HP
+            WHERE HP.codpes = PG.codpes
+              AND HP.codpgm = PG.codpgm
+              AND LTRIM(RTRIM(HP.stapgm)) = 'T'
+              AND (CAST(HP.anoref AS VARCHAR(4)) + LEFT(LTRIM(RTRIM(HP.perref)), 1)) <= @SemAtual
+        ) Trancamentos
+        INNER JOIN CURSOGR C
+            ON CurAtual.codcur = C.codcur
+        LEFT JOIN HistDeduplicado H
+            ON PG.codpes = H.codpes AND PG.codpgm = H.codpgm
+        WHERE LTRIM(RTRIM(PG.stapgm)) = 'R'
+          AND C.codclg = 18
+          AND DurHabil.durmaxhab IS NOT NULL
+          AND (
+              PS.idx_sem_atual 
+              - (YEAR(PG.dtaing) * 2 + CASE WHEN MONTH(PG.dtaing) <= 6 THEN 1 ELSE 2 END) 
+              + 1
+              - ISNULL(Trancamentos.qtd_tranc, 0)
+          ) > DurHabil.durmaxhab
+          AND PG.dtamaxccl IS NOT NULL
+          AND (
+              CAST(YEAR(PG.dtamaxccl) AS VARCHAR(4)) + 
+              CASE 
+                  WHEN MONTH(PG.dtamaxccl) < 7 OR (MONTH(PG.dtamaxccl) = 7 AND DAY(PG.dtamaxccl) <= 15) THEN '1' 
+                  ELSE '2' 
+              END
+          ) < @SemAtual
+        GROUP BY
+            P.codpes,
+            PG.codpgm,
+            P.nompes,
+            EmailAluno.codema,
+            PTutor.nompes,
+            EmailTutor.codema,
+            C.nomcur,
+            PG.dtaing,
+            DurHabil.durmaxhab,
+            PS.idx_sem_atual,
+            Trancamentos.qtd_tranc,
+            HabAbertas.lista_habilitacoes
+        ORDER BY
+            P.nompes;
+        SQL;
 
         $query = str_replace('@SemAtual', "'" . $semAtual . "'", $query);
 
