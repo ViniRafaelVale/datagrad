@@ -1151,20 +1151,25 @@ class GraduacaoController extends Controller
         $anos = range(now()->year, now()->year - 10);
         $anoPadrao = now()->year;
         $semestrePadrao = now()->month <= 6 ? 1 : 2;
+        $cursos = collect(Graduacao::listarCursosHabilitacoes())->unique('codcur')->sortBy('nomcur');
 
         $alunos = null;
         $semAtual = null;
+        $codcur = null;
 
         if ($request->isMethod('post')) {
             $request->validate([
                 'ano' => 'required|integer|between:2000,' . now()->year,
                 'semestre' => 'required|in:1,2',
+                'codcur' => 'nullable|integer',
             ]);
+
             $semAtual = $request->ano . $request->semestre;
-            $alunos = Graduacao::listarAlunosBaixoRendimento($semAtual);
+            $codcur = $request->filled('codcur') ? (int) $request->codcur : null;
+            $alunos = Graduacao::listarAlunosBaixoRendimento($semAtual, $codcur);
         }
 
-        return view('grad.relatorio-baixo-rendimento', compact('anos', 'anoPadrao', 'semestrePadrao', 'alunos', 'semAtual'));
+        return view('grad.relatorio-baixo-rendimento', compact('anos', 'anoPadrao', 'semestrePadrao', 'cursos', 'alunos', 'semAtual', 'codcur'));
     }
 
     public function relatorioPrazoMaximo(Request $request)
@@ -1175,20 +1180,24 @@ class GraduacaoController extends Controller
         $anos = range(now()->year, now()->year - 10);
         $anoPadrao = now()->year;
         $semestrePadrao = now()->month <= 6 ? 1 : 2;
+        $cursos = collect(Graduacao::listarCursosHabilitacoes())->unique('codcur')->sortBy('nomcur');
 
         $alunos = null;
         $semAtual = null;
+        $codcur = null;
 
         if ($request->isMethod('post')) {
             $request->validate([
                 'ano' => 'required|integer|between:2000,' . now()->year,
                 'semestre' => 'required|in:1,2',
+                'codcur' => 'nullable|integer',
             ]);
 
             $semAtual = $request->ano . $request->semestre;
-            $alunos = Graduacao::listarAlunosPrazoMaximo($semAtual);
+            $codcur = $request->filled('codcur') ? (int) $request->codcur : null;
+            $alunos = Graduacao::listarAlunosPrazoMaximo($semAtual, $codcur);
         }
 
-        return view('grad.relatorio-prazo-maximo', compact('anos', 'anoPadrao', 'semestrePadrao', 'alunos', 'semAtual'));
+        return view('grad.relatorio-prazo-maximo', compact('anos', 'anoPadrao', 'semestrePadrao', 'cursos', 'alunos', 'semAtual', 'codcur'));
     }
 }

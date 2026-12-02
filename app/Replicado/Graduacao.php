@@ -1416,12 +1416,18 @@ class Graduacao extends GraduacaoReplicado
      * Alunos com menos de 20% de créditos aprovados (aprovados + dispensados)
      * nos 2 últimos semestres com matrícula até o semestre de apuração.
      *
-     * @param string $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
+     * @param string   $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
+     * @param int|null $codcur   Código do curso (opcional; null = todos os cursos)
      */
-    public static function listarAlunosBaixoRendimento(string $semAtual): array
+    public static function listarAlunosBaixoRendimento(string $semAtual, ?int $codcur = null): array
     {
-        $query = <<<'SQL'
+        if (! preg_match('/^\d{4}[12]$/', $semAtual)) {
+            throw new \InvalidArgumentException('Semestre de apuração inválido.');
+        }
 
+        $filtroCurso = $codcur !== null ? 'AND C.codcur = ' . (int) $codcur : '';
+
+        $query = <<<'SQL'
             WITH HistDeduplicado AS (
                 SELECT
                     H.codpes,
@@ -1455,6 +1461,7 @@ class Graduacao extends GraduacaoReplicado
                 EmailAluno.codema AS email_aluno,
                 PTutor.nompes AS professor_tutor,
                 EmailTutor.codema AS email_tutor,
+                CAST(C.codcur AS VARCHAR(10)) + ' - ' + LTRIM(RTRIM(C.nomcur)) AS curso,
                 CAST(YEAR(PG.dtaing) AS VARCHAR(4)) + '/' + CASE WHEN MONTH(PG.dtaing) <= 6 THEN '1' ELSE '2' END AS ingresso,
 
                 SUM(CASE 
@@ -1573,7 +1580,8 @@ class Graduacao extends GraduacaoReplicado
             WHERE
                 PG.stapgm IN ('A', 'R', 'T')
                 AND StatusRef.StatusNoSemestre IN ('A', 'R', 'E')
-                AND C.codclg = 18
+                AND (C.codclg = 18 OR C.codcur = 97001)
+                @FiltroCurso
                 AND Sem2.QtdSemestres = 2
 
             GROUP BY
@@ -1583,6 +1591,8 @@ class Graduacao extends GraduacaoReplicado
                 EmailAluno.codema,
                 PTutor.nompes,
                 EmailTutor.codema,
+                C.codcur,
+                C.nomcur,
                 PG.dtaing,
                 Sem2.PrimeiroSem
 
@@ -1597,11 +1607,11 @@ class Graduacao extends GraduacaoReplicado
                 P.nompes;
             SQL;
 
-        if (! preg_match('/^\d{4}[12]$/', $semAtual)) {
-            throw new \InvalidArgumentException('Semestre de apuração inválido: use o formato AAAAS.');
-        }
-
-        $query = str_replace('@SemAtual', "'" . $semAtual . "'", $query);
+        $query = str_replace(
+            ['@SemAtual', '@FiltroCurso'],
+            ["'" . $semAtual . "'", $filtroCurso],
+            $query
+        );
 
         return DB::fetchAll($query);
     }
@@ -1609,18 +1619,16 @@ class Graduacao extends GraduacaoReplicado
     /**
      * Relatório de prazo máximo de duração do curso
      *
-     * Alunos reativados que ultrapassaram a duração máxima da habilitação
-     * (descontados os semestres de trancamento) e cuja data máxima de conclusão
-     * expirou antes do semestre de apuração. Traz também o semestre da última
-     * reativação para calcular, no controller, há quantos semestres ela ocorreu.
-     *
-     * @param string $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
+     * @param string   $semAtual Semestre de apuração no formato AAAAS (ex.: '20262')
+     * @param int|null $codcur   Código do curso (opcional; null = todos os cursos)
      */
-    public static function listarAlunosPrazoMaximo(string $semAtual): array
+    public static function listarAlunosPrazoMaximo(string $semAtual, ?int $codcur = null): array
     {
         if (! preg_match('/^\d{4}[12]$/', $semAtual)) {
-            throw new \InvalidArgumentException('Semestre de apuração inválido: use o formato AAAAS.');
+            throw new \InvalidArgumentException('Semestre de apuração inválido.');
         }
+
+        $filtroCurso = $codcur !== null ? 'AND C.codcur = ' . (int) $codcur : '';
 
         $query = <<<'SQL'
         WITH HistDeduplicado AS (
@@ -1661,7 +1669,7 @@ class Graduacao extends GraduacaoReplicado
             EmailAluno.codema AS email_aluno,
             PTutor.nompes AS prof_tutor,
             EmailTutor.codema AS email_tutor,
-            C.nomcur AS curso,
+            CAST(C.codcur AS VARCHAR(10)) + ' - ' + LTRIM(RTRIM(C.nomcur)) AS curso,
             CAST(YEAR(PG.dtaing) AS VARCHAR(4)) + '/' + CASE WHEN MONTH(PG.dtaing) <= 6 THEN '1' ELSE '2' END AS ano_ingresso,
             SUM(CASE 
                 WHEN H.sem = '0' AND H.rstfim = 'D' 
@@ -1754,7 +1762,8 @@ class Graduacao extends GraduacaoReplicado
         LEFT JOIN HistDeduplicado H
             ON PG.codpes = H.codpes AND PG.codpgm = H.codpgm
         WHERE LTRIM(RTRIM(PG.stapgm)) = 'R'
-          AND C.codclg = 18
+          AND (C.codclg = 18 OR C.codcur = 97001)
+          @FiltroCurso
           AND DurHabil.durmaxhab IS NOT NULL
           AND (
               PS.idx_sem_atual 
@@ -1777,6 +1786,7 @@ class Graduacao extends GraduacaoReplicado
             EmailAluno.codema,
             PTutor.nompes,
             EmailTutor.codema,
+            C.codcur,
             C.nomcur,
             PG.dtaing,
             DurHabil.durmaxhab,
@@ -1787,7 +1797,11 @@ class Graduacao extends GraduacaoReplicado
             P.nompes;
         SQL;
 
-        $query = str_replace('@SemAtual', "'" . $semAtual . "'", $query);
+        $query = str_replace(
+            ['@SemAtual', '@FiltroCurso'],
+            ["'" . $semAtual . "'", $filtroCurso],
+            $query
+        );
 
         return DB::fetchAll($query);
     }

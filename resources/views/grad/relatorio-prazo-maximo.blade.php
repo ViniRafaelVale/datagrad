@@ -21,6 +21,16 @@
       @endforeach
     </select>
 
+    <label class="mr-2" for="codcur">Curso</label>
+    <select name="codcur" id="codcur" class="form-control mr-3">
+      <option value="">Todos os cursos</option>
+      @foreach ($cursos as $c)
+        <option value="{{ $c['codcur'] }}" @selected(old('codcur', request('codcur', $codcur)) == $c['codcur'])>
+          {{ $c['codcur'] }} - {{ $c['nomcur'] }}
+        </option>
+      @endforeach
+    </select>
+
     <button type="submit" class="btn btn-primary">Gerar</button>
   </form>
 
@@ -74,7 +84,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="14" class="text-center">Nenhum aluno encontrado para o semestre informado.</td>
+              <td colspan="14" class="text-center">Nenhum aluno encontrado para os filtros informados.</td>
             </tr>
           @endforelse
         </tbody>
