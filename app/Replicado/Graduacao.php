@@ -1805,4 +1805,51 @@ class Graduacao extends GraduacaoReplicado
 
         return DB::fetchAll($query);
     }
+
+    /**
+     * Relatório ENADE: situação dos alunos 
+     *
+     * @param array $codpes Números USP
+     */
+    public static function listarAlunosEnade(array $codpes): array
+    {
+        $codpes = array_values(array_unique(array_filter(array_map('intval', $codpes), fn($c) => $c > 0)));
+
+        $query = <<<'SQL'
+            SELECT DISTINCT
+                p.codpes AS numero_usp,
+                p.nompes AS nome_aluno,
+                c.nomcur AS nome_curso,
+                CASE pgr.stapgm
+                    WHEN 'A' THEN 'Ativo'
+                    WHEN 'E' THEN 'Encerrado'
+                    WHEN 'T' THEN 'Trancado'
+                    WHEN 'R' THEN 'Reativado'
+                    WHEN 'S' THEN 'Suspenso'
+                    WHEN 'P' THEN 'Pendente'
+                    ELSE pgr.stapgm
+                END AS situacao_aluno,
+                COALESCE(pgr.tipencpgm, hpg.tipenchab) AS motivo_encerramento,
+                CASE
+                    WHEN pgr.stapgm = 'E'
+                        AND (pgr.tipencpgm LIKE '%Conclus%' OR hpg.tipenchab LIKE '%Conclus%')
+                    THEN COALESCE(hpg.dtafim, hpg.dtaclcgru, pgr.dtaini)
+                    ELSE NULL
+                END AS data_conclusao
+            FROM PESSOA p
+            INNER JOIN PROGRAMAGR pgr ON p.codpes = pgr.codpes
+            INNER JOIN HABILPROGGR hpg ON pgr.codpes = hpg.codpes AND pgr.codpgm = hpg.codpgm
+            INNER JOIN CURSOGR c ON hpg.codcur = c.codcur
+            WHERE p.codpes IN (__CODPES__)
+            ORDER BY nome_aluno
+            SQL;
+
+        $resultado = [];
+        foreach (array_chunk($codpes, 500) as $lote) {
+            $sql = str_replace('__CODPES__', implode(',', $lote), $query);
+            $resultado = array_merge($resultado, DB::fetchAll($sql));
+        }
+
+        return $resultado;
+    }
 }

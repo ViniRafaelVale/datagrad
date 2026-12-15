@@ -57,6 +57,11 @@ $menu = [
                 'can'  => 'relatorios',
             ],
             [
+                'text' => 'Relatório ENADE - Alunos participantes',
+                'url'  => 'graduacao/relatorio/enade',
+                'can'  => 'relatorios',
+            ],
+            [
                 'text' => 'Relatório Artigo 76 - Baixo rendimento',
                 'url'  => 'graduacao/relatorio/baixo-rendimento',
                 'can'  => 'datagrad',
