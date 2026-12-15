@@ -1200,4 +1200,70 @@ class GraduacaoController extends Controller
 
         return view('grad.relatorio-prazo-maximo', compact('anos', 'anoPadrao', 'semestrePadrao', 'cursos', 'alunos', 'semAtual', 'codcur'));
     }
+
+    public function relatorioEnade(Request $request)
+    {
+        if (!$request->old()) { 
+            session()->flashInput($request->input());
+        }
+
+        $this->authorize('relatorios');
+        UspTheme::activeUrl('graduacao/relatorio/enade');
+
+        $alunos = null;
+        $naoEncontrados = [];
+
+        if ($request->isMethod('post')) {
+            $request->validate([
+                'nusps' => 'required',
+            ]);
+
+            $entradas = Tools::limparNomes($request->nusps);
+
+            $codpesParaProcessar = [];
+            foreach ($entradas as $entrada) {
+                if (is_numeric($entrada)) {
+                    $codpesParaProcessar[] = $entrada;
+                } else {
+                    $pessoas = Pessoa::procurarPorNome($entrada);
+
+                    if (!empty($pessoas)) {
+                        foreach ($pessoas as $pessoa) {
+                            $codpesParaProcessar[] = $pessoa['codpes'];
+                        }
+                    } else {
+                        $naoEncontrados[] = $entrada;
+                    }
+                }
+            }
+
+            $codpesParaProcessar = array_values(array_unique($codpesParaProcessar));
+            $nomesEncontrados = !empty($codpesParaProcessar) ? Pessoa::obterNome($codpesParaProcessar) : [];
+
+            $codpesValidos = [];
+            foreach ($codpesParaProcessar as $codpes) {
+                if (empty($nomesEncontrados[$codpes])) {
+                    $naoEncontrados[] = $codpes . ' (Número USP não encontrado na base)';
+                    continue;
+                }
+                $codpesValidos[] = $codpes;
+            }
+
+            $alunos = collect(Graduacao::listarAlunosEnade($codpesValidos))
+                ->sortBy([['nome_aluno', 'asc'], ['nome_curso', 'asc']])
+                ->values()
+                ->toArray();
+
+            $comGraduacao = collect($alunos)->pluck('numero_usp')->map(fn($c) => (string) $c)->all();
+            foreach ($codpesValidos as $codpes) {
+                if (!in_array((string) $codpes, $comGraduacao)) {
+                    $naoEncontrados[] = $codpes . ' - ' . $nomesEncontrados[$codpes] . ' (Sem programa de graduação)';
+                }
+            }
+
+            session()->flashInput($request->input());
+        }
+
+        return view('grad.relatorio-enade', compact('alunos', 'naoEncontrados'));
+    }
 }

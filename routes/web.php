@@ -92,3 +92,6 @@ Route::post('graduacao/relatorio/baixo-rendimento', [GraduacaoController::class,
 
 Route::get('graduacao/relatorio/prazo-maximo', [GraduacaoController::class, 'relatorioPrazoMaximo'])->name('graduacao.relatorio.prazo-maximo');
 Route::post('graduacao/relatorio/prazo-maximo', [GraduacaoController::class, 'relatorioPrazoMaximo'])->name('graduacao.relatorio.prazo-maximo.post');
+
+Route::get('graduacao/relatorio/enade', [GraduacaoController::class, 'relatorioEnade'])->name('graduacao.relatorio.enade');
+Route::post('graduacao/relatorio/enade', [GraduacaoController::class, 'relatorioEnade'])->name('graduacao.relatorio.enade.post');
