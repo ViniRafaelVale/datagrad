@@ -1807,7 +1807,7 @@ class Graduacao extends GraduacaoReplicado
     }
 
     /**
-     * Relatório ENADE: situação dos alunos 
+     * Relatório ENADE: situação dos alunos
      *
      * @param array $codpes Números USP
      */
@@ -1815,32 +1815,60 @@ class Graduacao extends GraduacaoReplicado
     {
         $codpes = array_values(array_unique(array_filter(array_map('intval', $codpes), fn($c) => $c > 0)));
 
+        if (empty($codpes)) {
+            return [];
+        }
+
         $query = <<<'SQL'
-            SELECT DISTINCT
-                p.codpes AS numero_usp,
-                p.nompes AS nome_aluno,
-                c.nomcur AS nome_curso,
-                CASE pgr.stapgm
-                    WHEN 'A' THEN 'Ativo'
-                    WHEN 'E' THEN 'Encerrado'
-                    WHEN 'T' THEN 'Trancado'
-                    WHEN 'R' THEN 'Reativado'
-                    WHEN 'S' THEN 'Suspenso'
-                    WHEN 'P' THEN 'Pendente'
-                    ELSE pgr.stapgm
-                END AS situacao_aluno,
-                COALESCE(pgr.tipencpgm, hpg.tipenchab) AS motivo_encerramento,
-                CASE
-                    WHEN pgr.stapgm = 'E'
-                        AND (pgr.tipencpgm LIKE '%Conclus%' OR hpg.tipenchab LIKE '%Conclus%')
-                    THEN COALESCE(hpg.dtafim, hpg.dtaclcgru, pgr.dtaini)
-                    ELSE NULL
-                END AS data_conclusao
-            FROM PESSOA p
-            INNER JOIN PROGRAMAGR pgr ON p.codpes = pgr.codpes
-            INNER JOIN HABILPROGGR hpg ON pgr.codpes = hpg.codpes AND pgr.codpgm = hpg.codpgm
-            INNER JOIN CURSOGR c ON hpg.codcur = c.codcur
-            WHERE p.codpes IN (__CODPES__)
+            WITH UltimoVinculo AS (
+                SELECT
+                    p.codpes AS numero_usp,
+                    p.nompes AS nome_aluno,
+                    c.nomcur AS nome_curso,
+                    h.nomhab AS nome_habilitacao,
+                    hpg.dtaini AS data_inicio,
+                    CASE pgr.stapgm
+                        WHEN 'A' THEN 'Ativo'
+                        WHEN 'E' THEN 'Encerrado'
+                        WHEN 'T' THEN 'Trancado'
+                        WHEN 'R' THEN 'Reativado'
+                        WHEN 'S' THEN 'Suspenso'
+                        WHEN 'P' THEN 'Pendente'
+                        ELSE pgr.stapgm
+                    END AS situacao_aluno,
+                    COALESCE(pgr.tipencpgm, hpg.tipenchab) AS motivo_encerramento,
+                    CASE
+                        WHEN pgr.stapgm = 'E'
+                            AND (pgr.tipencpgm LIKE '%Conclus%' OR hpg.tipenchab LIKE '%Conclus%')
+                        THEN COALESCE(hpg.dtafim, hpg.dtaclcgru, pgr.dtaini)
+                        ELSE NULL
+                    END AS data_conclusao,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY p.codpes
+                        ORDER BY
+                            CASE WHEN pgr.stapgm = 'A' THEN 0 ELSE 1 END ASC,
+                            hpg.dtaini DESC,
+                            pgr.codpgm DESC
+                    ) AS rn
+                FROM PESSOA p
+                INNER JOIN PROGRAMAGR pgr ON p.codpes = pgr.codpes
+                INNER JOIN HABILPROGGR hpg ON pgr.codpes = hpg.codpes AND pgr.codpgm = hpg.codpgm
+                INNER JOIN CURSOGR c ON hpg.codcur = c.codcur
+                INNER JOIN HABILITACAOGR h ON hpg.codcur = h.codcur AND hpg.codhab = h.codhab
+                WHERE p.codpes IN (__CODPES__)
+                AND (hpg.codcur <> 18023 OR hpg.codhab = 0)
+            )
+            SELECT
+                numero_usp,
+                nome_aluno,
+                nome_curso,
+                nome_habilitacao,
+                data_inicio,
+                situacao_aluno,
+                motivo_encerramento,
+                data_conclusao
+            FROM UltimoVinculo
+            WHERE rn = 1
             ORDER BY nome_aluno
             SQL;
 

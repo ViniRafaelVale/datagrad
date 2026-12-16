@@ -1203,7 +1203,7 @@ class GraduacaoController extends Controller
 
     public function relatorioEnade(Request $request)
     {
-        if (!$request->old()) { 
+        if (!$request->old()) {
             session()->flashInput($request->input());
         }
 
@@ -1250,14 +1250,14 @@ class GraduacaoController extends Controller
             }
 
             $alunos = collect(Graduacao::listarAlunosEnade($codpesValidos))
-                ->sortBy([['nome_aluno', 'asc'], ['nome_curso', 'asc']])
+                ->sortBy('nome_aluno')
                 ->values()
                 ->toArray();
 
             $comGraduacao = collect($alunos)->pluck('numero_usp')->map(fn($c) => (string) $c)->all();
             foreach ($codpesValidos as $codpes) {
                 if (!in_array((string) $codpes, $comGraduacao)) {
-                    $naoEncontrados[] = $codpes . ' - ' . $nomesEncontrados[$codpes] . ' (Sem programa de graduação)';
+                    $naoEncontrados[] = $codpes . ' - ' . $nomesEncontrados[$codpes] . ' (Sem programa/habilitação elegível na graduação)';
                 }
             }
 
